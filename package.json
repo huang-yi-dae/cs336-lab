@@ -1,0 +1,47 @@
+{
+  "name": "cs336-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "CS336 Lab — Stanford CS336 Language Modeling from Scratch, visualized. Interactive experiments traced to the author's own assignment implementations.",
+  "license": "MIT",
+  "author": "huang-yi-dae",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huang-yi-dae/cs336-lab.git"
+  },
+  "homepage": "https://github.com/huang-yi-dae/cs336-lab#readme",
+  "bugs": {
+    "url": "https://github.com/huang-yi-dae/cs336-lab/issues"
+  },
+  "keywords": [
+    "cs336",
+    "llm-from-scratch",
+    "visualization",
+    "react",
+    "vite",
+    "vitest",
+    "education",
+    "language-model"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

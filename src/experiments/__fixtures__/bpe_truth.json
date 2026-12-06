@@ -1,0 +1,116 @@
+{
+  "corpus": [
+    "the little cat sat on the warm mat",
+    "she looked at the big red bird",
+    "once upon a time there was a small girl",
+    "the girl liked to play in the garden",
+    "her dog ran to the park with her",
+    "they were very happy and the sun was bright"
+  ],
+  "num_merges": 12,
+  "special_tokens": [
+    "<|endoftext|>"
+  ],
+  "merges": [
+    [
+      [
+        104
+      ],
+      [
+        101
+      ]
+    ],
+    [
+      [
+        116
+      ],
+      [
+        104,
+        101
+      ]
+    ],
+    [
+      [
+        32
+      ],
+      [
+        116,
+        104,
+        101
+      ]
+    ],
+    [
+      [
+        32
+      ],
+      [
+        119
+      ]
+    ],
+    [
+      [
+        97
+      ],
+      [
+        116
+      ]
+    ],
+    [
+      [
+        114
+      ],
+      [
+        101
+      ]
+    ],
+    [
+      [
+        111
+      ],
+      [
+        110
+      ]
+    ],
+    [
+      [
+        105
+      ],
+      [
+        114
+      ]
+    ],
+    [
+      [
+        97
+      ],
+      [
+        114
+      ]
+    ],
+    [
+      [
+        32
+      ],
+      [
+        116
+      ]
+    ],
+    [
+      [
+        32
+      ],
+      [
+        115
+      ]
+    ],
+    [
+      [
+        32
+      ],
+      [
+        108
+      ]
+    ]
+  ],
+  "vocab_size": 269
+}

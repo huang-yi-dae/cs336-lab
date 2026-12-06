@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS336 Lab — Language Modeling from Scratch, Visualized</title>
+<style>
+  :root{
+    --bg:#0a0e12; --panel:#10161d; --panel2:#0d1319; --line:#1e2a33; --line2:#273845;
+    --txt:#dbe4ea; --dim:#8a9aa6; --faint:#5b6b76;
+    --grn:#35d0a5; --amb:#f5a623; --red:#ff5c5c; --pur:#9b7bff; --blu:#4cc3ff;
+    --mono:ui-monospace,"Cascadia Code","SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit}
+  ::selection{background:var(--grn);color:#001210}
+  .mono{font-family:var(--mono)}
+  .dim{color:var(--dim)} .faint{color:var(--faint)}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 40px}
+
+  /* ── top bar ── */
+  header{position:sticky;top:0;z-index:50;background:rgba(10,14,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;gap:36px;height:56px}
+  .brand{font-family:var(--mono);font-weight:700;letter-spacing:.06em;font-size:15px;display:flex;align-items:center;gap:10px}
+  .brand .dot{width:9px;height:9px;background:var(--grn);border-radius:50%;box-shadow:0 0 8px var(--grn)}
+  .nav nav{display:flex;gap:22px;font-size:13.5px;color:var(--dim)}
+  .nav nav a:hover{color:var(--grn)}
+  .nav .right{margin-left:auto;display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:12px;color:var(--faint)}
+  .led{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--grn);box-shadow:0 0 6px var(--grn);animation:blink 2.4s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* ── hero ── */
+  .hero{display:grid;grid-template-columns:5fr 7fr;gap:48px;padding:60px 0 52px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--grn);margin-bottom:18px}
+  h1{font-size:44px;line-height:1.18;font-weight:700;letter-spacing:-.01em;margin-bottom:18px}
+  h1 .hl{color:var(--grn)}
+  .tagline{font-family:var(--mono);font-size:13px;color:var(--amb);letter-spacing:.04em;margin-bottom:20px}
+  .lede{color:var(--dim);font-size:16px;max-width:46ch;margin-bottom:28px}
+  .cta{display:flex;gap:14px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;padding:11px 20px;border:1px solid var(--line2);color:var(--txt);background:var(--panel);cursor:pointer;transition:.15s;min-height:44px}
+  .btn:hover{border-color:var(--grn);color:var(--grn)}
+  .btn.primary{background:var(--grn);border-color:var(--grn);color:#001210;font-weight:700}
+  .btn.primary:hover{background:#2bb894;color:#001210}
+  .specs{margin-top:34px;font-family:var(--mono);font-size:12px;color:var(--faint);display:grid;grid-template-columns:repeat(2,1fr);gap:6px 24px;max-width:430px}
+  .specs b{color:var(--dim);font-weight:400}
+
+  /* ── training monitor (hero instrument) ── */
+  .scope{border:1px solid var(--line2);background:var(--panel2);display:flex;flex-direction:column;min-width:0}
+  .scope-bar{display:flex;align-items:center;gap:14px;padding:9px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.08em;flex-wrap:wrap}
+  .scope-bar .rec{color:var(--red)} .scope-bar .rec::before{content:"●";margin-right:6px;animation:blink 1.6s infinite}
+  .scope-bar .t{margin-left:auto;color:var(--dim)}
+  .mode-badge{font-family:var(--mono);font-size:10px;padding:2px 8px;border:1px solid #4a3a1c;color:var(--amb)}
+  .readouts{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+  .ro{padding:10px 14px;border-right:1px solid var(--line)}
+  .ro:last-child{border-right:none}
+  .ro .k{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.12em;margin-bottom:4px}
+  .ro .v{font-family:var(--mono);font-size:19px;color:var(--grn);font-weight:700}
+  .ro .v.amb{color:var(--amb)} .ro .v.blu{color:var(--blu)}
+  .canvas-wrap{position:relative;background:#0a0f14}
+  #lossCanvas{display:block;width:100%;height:300px}
+  .canvas-tag{position:absolute;top:10px;left:12px;font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:.1em;pointer-events:none}
+  .vcr{display:flex;align-items:center;gap:6px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  .vcr button{font-family:var(--mono);font-size:13px;min-width:38px;height:34px;border:1px solid var(--line2);background:var(--panel2);color:var(--dim);cursor:pointer;transition:.12s;padding:0 10px}
+  .vcr button:hover:not(:disabled){border-color:var(--grn);color:var(--grn)}
+  .vcr button:disabled{opacity:.3;cursor:default}
+  .vcr .play{min-width:46px;color:var(--grn);border-color:#24473c;font-weight:700}
+  .vcr .step{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-left:10px}
+  .vcr .spd{margin-left:auto;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .vcr input[type=range]{width:90px;accent-color:var(--grn)}
+  .runlog{border-top:1px solid var(--line);padding:8px 14px;font-family:var(--mono);font-size:11px;color:var(--faint);height:64px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+  .runlog .ev{color:var(--blu)}
+
+  /* ── sections ── */
+  .section{padding:56px 0}
+  .sec-h{display:flex;align-items:baseline;gap:16px;margin-bottom:12px}
+  .sec-h .no{font-family:var(--mono);color:var(--grn);font-size:13px}
+  .sec-h h2{font-size:24px;font-weight:700}
+  .sec-h .dim{margin-left:auto;font-family:var(--mono);font-size:12px}
+  .sec-sub{color:var(--dim);font-size:14px;max-width:72ch;margin-bottom:32px}
+
+  /* ── lab bays ── */
+  .bay{border:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:120px 1fr auto;gap:28px;padding:24px 28px;margin-bottom:14px;transition:.15s;align-items:center}
+  .bay:hover{border-color:var(--line2);background:#131b22}
+  .bay .mno{font-family:var(--mono);color:var(--faint);font-size:12px;line-height:1.7}
+  .bay .mno b{display:block;color:var(--grn);font-size:20px;font-weight:700}
+  .bay h3{font-size:18px;margin-bottom:6px}
+  .bay .topics{font-family:var(--mono);font-size:12px;color:var(--dim);margin-bottom:10px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line2);padding:3px 10px}
+  .chip.hot{color:var(--amb);border-color:#4a3a1c}
+  .chip.real{color:var(--grn);border-color:#24473c}
+  .bay .go{font-family:var(--mono);font-size:13px;color:var(--grn);white-space:nowrap;border:1px solid var(--line2);padding:10px 16px;background:var(--panel2);cursor:pointer;transition:.12s;min-height:44px}
+  .bay .go:hover{border-color:var(--grn);background:#131b22}
+
+  /* ── pipeline ── */
+  .pipe{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);background:var(--panel2)}
+  .pipe .st{padding:20px 22px;border-right:1px solid var(--line);position:relative}
+  .pipe .st:last-child{border-right:none}
+  .pipe .st .n{font-family:var(--mono);font-size:11px;color:var(--grn);letter-spacing:.14em;margin-bottom:8px}
+  .pipe .st h4{font-size:15px;margin-bottom:6px}
+  .pipe .st p{font-size:12.5px;color:var(--dim);line-height:1.55}
+  .pipe .st::after{content:"→";position:absolute;right:-8px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:13px;background:var(--panel2);padding:0 2px}
+  .pipe .st:last-child::after{display:none}
+
+  /* ── provenance ── */
+  .prov{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);background:var(--panel)}
+  .prov .col{padding:26px 28px}
+  .prov .col:first-child{border-right:1px solid var(--line)}
+  .prov .mode-badge{display:inline-block;margin-bottom:12px;font-size:11px;padding:3px 10px}
+  .prov .mode-badge.sim{color:var(--amb);border-color:#4a3a1c}
+  .prov .mode-badge.real{color:var(--grn);border-color:#24473c}
+  .prov h4{font-size:16px;margin-bottom:8px}
+  .prov p{font-size:13.5px;color:var(--dim);margin-bottom:10px}
+  .prov ul{list-style:none;font-family:var(--mono);font-size:12px;color:var(--faint);line-height:2}
+  .prov ul li::before{content:"▸ ";color:var(--grn)}
+  .prov .col.simc ul li::before{color:var(--amb)}
+
+  /* ── crosslink ── */
+  .xl{border:1px solid var(--line);background:var(--panel)}
+  .xl-row{display:grid;grid-template-columns:1fr 44px 1fr;gap:0;border-bottom:1px solid var(--line);align-items:center}
+  .xl-row:last-child{border-bottom:none}
+  .xl-row .a,.xl-row .b{padding:16px 22px;font-size:13.5px}
+  .xl-row .a{color:var(--txt)} .xl-row .b{color:var(--dim)}
+  .xl-row .mid{text-align:center;font-family:var(--mono);color:var(--amb);font-size:12px}
+  .xl-row .a b{color:var(--grn);font-weight:600}
+  .xl-row .b code{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+
+  footer{border-top:1px solid var(--line);padding:36px 0;color:var(--faint);font-size:12.5px}
+  .foot{display:flex;gap:40px;flex-wrap:wrap;align-items:baseline}
+  .foot .refs{max-width:640px;line-height:1.9}
+  .foot .refs a{color:var(--dim);border-bottom:1px dotted var(--line2)}
+  .foot .refs a:hover{color:var(--grn)}
+  .honor{max-width:640px;line-height:1.8;margin-top:14px;color:var(--faint)}
+  .honor b{color:var(--dim);font-weight:600}
+
+  @media (max-width:1100px){
+    .hero{grid-template-columns:1fr;gap:36px}
+    .bay{grid-template-columns:1fr;gap:14px}
+    .pipe{grid-template-columns:1fr}
+    .pipe .st{border-right:none;border-bottom:1px solid var(--line)}
+    .pipe .st::after{display:none}
+    .prov{grid-template-columns:1fr}
+    .prov .col:first-child{border-right:none;border-bottom:1px solid var(--line)}
+    .xl-row{grid-template-columns:1fr;gap:0}
+    .xl-row .mid{padding:6px 22px;text-align:left}
+    .readouts{grid-template-columns:repeat(2,1fr)}
+    .ro:nth-child(2){border-right:none}
+  }
+  @media (max-width:900px){
+    .wrap{padding:0 20px}
+    h1{font-size:30px}
+    .nav nav{display:none}
+    .specs{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#/"><span class="dot"></span>CS336 LAB</a>
+    <nav>
+      <a href="#labs">五个实验室</a>
+      <a href="#how">工作原理</a>
+      <a href="#prov">诚实分级</a>
+      <a href="#xl">跨实验链接</a>
+    </nav>
+    <div class="right">
+      <span><span class="led"></span> SIM ONLINE</span>
+      <span>STANFORD CS336 · SPRING 2026</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ═══ HERO ═══ -->
+  <section class="hero">
+    <div>
+      <div class="eyebrow">STANFORD CS336 · LANGUAGE MODELING FROM SCRATCH</div>
+      <h1>从零开始造 LM，<br><span class="hl">每一步都看得见。</span></h1>
+      <div class="tagline">From Scratch. Visualized.</div>
+      <p class="lede">把 CS336 的理论、作业与真实代码变成可操作、可回放、可游戏化的实验。右侧就是一台训练监控台——按播放，看一条 loss 曲线怎么跑起来；随时暂停，单步检查每一个状态。</p>
+      <div class="cta">
+        <button class="btn primary" id="heroPlay">▶ 启动训练监控台</button>
+        <a class="btn" href="#labs">进入五个实验室</a>
+      </div>
+      <div class="specs">
+        <div><b>课程</b> CS336 · Spring 2026</div>
+        <div><b>实验标准</b> Concept→Viz→Interaction→Source→Real</div>
+        <div><b>回放</b> 播放 / 暂停 / 单步 / 重置</div>
+        <div><b>源码映射</b> 优先你自己的实现</div>
+      </div>
+    </div>
+
+    <!-- training monitor -->
+    <div class="scope">
+      <div class="scope-bar">
+        <span class="rec">REC</span>
+        <span>TRAINING MONITOR · minimal-lm-run</span>
+        <span class="mode-badge">SIMULATION</span>
+        <span class="t" id="runState">IDLE</span>
+      </div>
+      <div class="readouts">
+        <div class="ro"><div class="k">STEP</div><div class="v mono" id="roStep">0 / 240</div></div>
+        <div class="ro"><div class="k">LOSS</div><div class="v mono amb" id="roLoss">—</div></div>
+        <div class="ro"><div class="k">LR (COSINE)</div><div class="v mono blu" id="roLr">—</div></div>
+        <div class="ro"><div class="k">TOKENS</div><div class="v mono" id="roTok">0</div></div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="lossCanvas"></canvas>
+        <div class="canvas-tag">TRAIN LOSS · cross-entropy · log scale</div>
+      </div>
+      <div class="vcr">
+        <button id="btnReset" title="重置">⏮</button>
+        <button id="btnBack" title="后退一步">⤺</button>
+        <button id="btnPlay" class="play" title="播放/暂停">▶</button>
+        <button id="btnFwd" title="前进一步">⤦</button>
+        <span class="step" id="stepLabel">STEP 0/240</span>
+        <span class="spd">速度 <input type="range" id="speed" min="1" max="8" value="4"><span id="speedVal" class="mono">4×</span></span>
+      </div>
+      <div class="runlog" id="runlog">
+        <div class="ev">[init] model=BasicsTransformerLM(vocab=10000, d=128, L=2, H=4) · data=TinyStories</div>
+        <div class="ev">[init] optimizer=AdamW(lr=3e-4, β=(0.9,0.95)) · batch=32×128 tokens</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ LABS ═══ -->
+  <section class="section" id="labs">
+    <div class="sec-h"><span class="no">01</span><h2>五个实验室</h2><span class="dim">对应 CS336 五个作业</span></div>
+    <p class="sec-sub">每个实验室是一组可交互实验，不是章节介绍。徽章标明代码来源：<span class="chip real">真实代码</span> 映射你本地已完成的实现；<span class="chip hot">算法模拟</span> 表示该机制尚未落地实现，用同规则模拟器复现，绝不伪装成真实运行。</p>
+
+    <div class="bay">
+      <div class="mno"><b>A1</b>BASICS LAB<br>基础实验室</div>
+      <div>
+        <h3>从字节到 LM：Tokenizer 与训练动力学</h3>
+        <div class="topics">BPE · Transformer · RMSNorm · RoPE · Attention · SwiGLU · Cross Entropy · AdamW · Training Loop</div>
+        <div class="chips">
+          <span class="chip real">BPE / Tokenizer / RoPE — 作者的实现</span>
+          <span class="chip real">Transformer 架构 — A4 model.py</span>
+          <span class="chip hot">RMSNorm / Attention / AdamW 从零件 — 算法模拟</span>
+        </div>
+      </div>
+      <button class="go" data-lab="A1">进入 A1 →</button>
+    </div>
+
+    <div class="bay">
+      <div class="mno"><b>A2</b>SYSTEMS LAB<br>系统实验室</div>
+      <div>
+        <h3>GPU 上的注意力：显存、剖析与内核</h3>
+        <div class="topics">GPU Memory · Profiling · Triton · FlashAttention · Distributed Training (DDP/FSDP)</div>
+        <div class="chips">
+          <span class="chip hot">FlashAttention / DDP / FSDP — 算法模拟</span>
+          <span class="chip real">官方测试桩可对照</span>
+        </div>
+      </div>
+      <button class="go" data-lab="A2">进入 A2 →</button>
+    </div>
+
+    <div class="bay">
+      <div class="mno"><b>A3</b>SCALING LAB<br>缩放实验室</div>
+      <div>
+        <h3> Scaling Laws：算力、数据与损失预测</h3>
+        <div class="topics">Compute Budget · Scaling Laws · Model/Data Scaling · Loss Prediction</div>
+        <div class="chips">
+          <span class="chip real">isoflops_curves.json — 真实实验数据</span>
+          <span class="chip hot">定律拟合 — 模拟</span>
+        </div>
+      </div>
+      <button class="go" data-lab="A3">进入 A3 →</button>
+    </div>
+
+    <div class="bay">
+      <div class="mno"><b>A4</b>DATA LAB<br>数据实验室</div>
+      <div>
+        <h3>Common Crawl → 预训练数据：清洗与去重</h3>
+        <div class="topics">Data Cleaning · Filtering · Deduplication · Dataset Construction</div>
+        <div class="chips">
+          <span class="chip real">cs336_basics 模型全家桶 — 作者的实现</span>
+          <span class="chip hot">数据管线 — 脚手架（is_english TODO）</span>
+        </div>
+      </div>
+      <button class="go" data-lab="A4">进入 A4 →</button>
+    </div>
+
+    <div class="bay">
+      <div class="mno"><b>A5</b>ALIGNMENT LAB<br>对齐实验室</div>
+      <div>
+        <h3>后训练：SFT、奖励与策略优化</h3>
+        <div class="topics">SFT · Reward · Policy Optimization · GRPO · DPO</div>
+        <div class="chips">
+          <span class="chip real">drgrpo_grader.py — 作业内置（sail-sg, Apache-2.0）</span>
+          <span class="chip hot">GRPO / DPO — 算法模拟</span>
+        </div>
+      </div>
+      <button class="go" data-lab="A5">进入 A5 →</button>
+    </div>
+  </section>
+
+  <!-- ═══ HOW ═══ -->
+  <section class="section" id="how">
+    <div class="sec-h"><span class="no">02</span><h2>每个实验的五步标准</h2><span class="dim">Concept → Visualization → Interaction → Source Code → Real Execution</span></div>
+    <p class="sec-sub">不是章节介绍，是实验。每篇都从一句概念解释开始，以可执行的真实代码结束。</p>
+    <div class="pipe">
+      <div class="st"><div class="n">STEP 1</div><h4>Concept</h4><p>一两句话讲清机制，配课程讲义位置链接。</p></div>
+      <div class="st"><div class="n">STEP 2</div><h4>Visualization</h4><p>状态可视化：张量、曲线、内存、注意力矩阵。</p></div>
+      <div class="st"><div class="n">STEP 3</div><h4>Interaction</h4><p>参数可调、可播放、可单步、可回放的时间轴。</p></div>
+      <div class="st"><div class="n">STEP 4</div><h4>Source Code</h4><p>映射到真实文件与函数，标明归属与行号。</p></div>
+      <div class="st"><div class="n">STEP 5</div><h4>Real Execution</h4><p>条件允许时调用真实 Python/PyTorch 实现跑一遍。</p></div>
+    </div>
+  </section>
+
+  <!-- ═══ PROVENANCE ═══ -->
+  <section class="section" id="prov">
+    <div class="sec-h"><span class="no">03</span><h2>诚实分级：模拟 ≠ 真实</h2><span class="dim">SIMULATION vs REAL</span></div>
+    <p class="sec-sub">两种模式严格区分，徽章常驻。真实训练指标、GPU 性能与模拟数据永远不会被混为一谈。</p>
+    <div class="prov">
+      <div class="col simc">
+        <span class="mode-badge sim">SIMULATION MODE</span>
+        <h4>算法模拟</h4>
+        <p>TypeScript 复刻同一套规则，快速展示机制，适合学习与游戏化。</p>
+        <ul>
+          <li>RMSNorm / SwiGLU / Cross-Entropy 从零实现件</li>
+          <li>FlashAttention-2 / DDP / FSDP 通信时序</li>
+          <li>GRPO / DPO 策略更新动态</li>
+          <li>本页训练监控台：小 LM 动力学仿真曲线</li>
+        </ul>
+      </div>
+      <div class="col">
+        <span class="mode-badge real">REAL EXECUTION MODE</span>
+        <h4>真实执行</h4>
+        <p>条件允许时调用真实 Python / PyTorch / Triton 实现，获取状态与实验结果。默认 CPU 小规模，GPU 按需启动。</p>
+        <ul>
+          <li>cs336_basics/bpe.py · tokenizer.py · rope.py（A1，作者的代码）</li>
+          <li>cs336_basics/model.py 全家桶（A4，作者的代码）</li>
+          <li>isoflops_curves.json（A3，真实实验数据）</li>
+          <li>tests/ 官方测试桩作为正确性基准</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ CROSSLINK ═══ -->
+  <section class="section" id="xl">
+    <div class="sec-h"><span class="no">04</span><h2>跨实验链接：训练视角 ↔ 推理视角</h2><span class="dim">CS336 × 第三方 C++ 推理教程仓库</span></div>
+    <p class="sec-sub">同一算法，在模型训练与推理实现里长什么样。左侧是 CS336 训练侧，右侧是 第三方仓库 datawhalechina/cpp-llm-engine 推理侧（对照参考，非本站代码）。</p>
+    <div class="xl">
+      <div class="xl-row"><div class="a"><b>RoPE</b> · A1 位置编码：旋转查询与键</div><div class="mid">↔</div><div class="b"><code>code/core/.../rope_contract.h</code> · RotaryEmbeddingRequest（推理侧契约）</div></div>
+      <div class="xl-row"><div class="a"><b>Attention</b> · A1 缩放点积 + 因果掩码</div><div class="mid">↔</div><div class="b"><code>code/chapter04_attention/attention.h</code> · MultiHeadAttention（prefill/decode 双路径）</div></div>
+      <div class="xl-row"><div class="a"><b>Transformer</b> · A1  pre-norm 解码器块</div><div class="mid">↔</div><div class="b"><code>code/chapter04_attention/decoder_layer.h</code> · DecoderLayer（每请求连续 K/V）</div></div>
+      <div class="xl-row"><div class="a"><b>GPU 优化</b> · A2 显存账与内核融合</div><div class="mid">↔</div><div class="b"><code>code/cuda/</code> · CUDA backend / kernel（backend 可替换）</div></div>
+    </div>
+  </section>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer>
+    <div class="foot">
+      <div>
+        <div class="brand" style="margin-bottom:10px"><span class="dot" style="display:inline-block;width:9px;height:9px;background:var(--grn);border-radius:50%"></span>CS336 LAB</div>
+        <div>From Scratch. Visualized.</div>
+      </div>
+      <div class="refs">
+        <div>课程官网 <a href="https://cs336.stanford.edu/">cs336.stanford.edu</a> · 官方作业 <a href="https://github.com/stanford-cs336">github.com/stanford-cs336</a></div>
+        <div class="honor"><b>Honor code：</b>本站是概念可视化与学习辅助，遵循课程 AI 政策——不提供作业答案、不代写实现。所有源码映射仅引用你本地已有的代码或官方明确提供的测试桩；未实现部分一律标注「算法模拟」。</div>
+        <div class="honor" style="margin-top:8px">本站为非官方学生学习项目，与 Stanford 无隶属关系。原型阶段 · 设计方向 1/3 · 2026-11-19</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  // ── 训练监控台：小 LM 动力学仿真（SIMULATION MODE，诚实标注） ──
+  var TOTAL = 240, WARMUP = 20, MAXLR = 3e-4, MINLR = 3e-5, TOK_PER_STEP = 4096;
+  var LINF = 3.35, A0 = 3.6, TAU = 55;
+
+  function seededNoise(t){ // 确定性伪噪声，保证回放可复现
+    var x = Math.sin(t * 12.9898) * 43758.5453;
+    return (x - Math.floor(x)) * 2 - 1;
+  }
+  function lossAt(step){
+    if(step === 0) return null;
+    var t = step;
+    var base = LINF + A0 * Math.exp(-(t - WARMUP) / TAU);
+    var noise = 0.22 * Math.exp(-(t - WARMUP) / 220) * seededNoise(t);
+    return Math.max(2.2, base + noise);
+  }
+  function lrAt(step){
+    if(step < WARMUP) return MAXLR * step / WARMUP;
+    if(step > TOTAL) return MINLR;
+    var r = (step - WARMUP) / (TOTAL - WARMUP);
+    return MINLR + 0.5 * (1 + Math.cos(Math.PI * r)) * (MAXLR - MINLR);
+  }
+
+  var step = 0, playing = false, speed = 4, timer = null;
+  var canvas = document.getElementById('lossCanvas');
+  var ctx = canvas.getContext('2d');
+  var dpr = window.devicePixelRatio || 1;
+
+  function resize(){
+    var r = canvas.parentElement.getBoundingClientRect();
+    canvas.width = r.width * dpr; canvas.height = 300 * dpr;
+    canvas.style.height = '300px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    draw();
+  }
+
+  function draw(){
+    var W = canvas.width / dpr, H = 300;
+    ctx.clearRect(0,0,W,H);
+    var padL = 46, padR = 14, padT = 18, padB = 26;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    // grid
+    ctx.strokeStyle = '#16212b'; ctx.lineWidth = 1; ctx.fillStyle = '#5b6b76';
+    ctx.font = '10px ' + 'ui-monospace,monospace'; ctx.textAlign = 'right';
+    var lo = 2.0, hi = 7.5;
+    for(var i = 0; i <= 5; i++){
+      var y = padT + ih * i / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      var val = hi - (hi - lo) * i / 5;
+      ctx.fillText(val.toFixed(1), padL - 8, y + 3);
+    }
+    ctx.textAlign = 'center';
+    for(var s = 0; s <= 4; s++){
+      var x = padL + iw * s / 4;
+      ctx.fillText(Math.round(TOTAL * s / 4), x, H - 8);
+    }
+    if(step < 1) {
+      ctx.fillStyle = '#5b6b76'; ctx.textAlign = 'center';
+      ctx.font = '12px ui-monospace,monospace';
+      ctx.fillText('按 ▶ 开始跑（或单步）', W/2, H/2);
+      return;
+    }
+    // curve
+    ctx.beginPath();
+    for(var t = 1; t <= step; t++){
+      var px = padL + iw * t / TOTAL;
+      var py = padT + ih * (hi - Math.min(hi, lossAt(t))) / (hi - lo);
+      if(t === 1) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = '#35d0a5'; ctx.lineWidth = 1.8; ctx.stroke();
+    // current point
+    var cx = padL + iw * step / TOTAL;
+    var cy = padT + ih * (hi - Math.min(hi, lossAt(step))) / (hi - lo);
+    ctx.fillStyle = '#f5a623';
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(245,166,35,.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, padT + ih); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(cx, cy); ctx.stroke();
+    ctx.fillStyle = '#f5a623'; ctx.font = '11px ui-monospace,monospace'; ctx.textAlign = 'left';
+    ctx.fillText(lossAt(step).toFixed(3), Math.min(cx + 8, W - 60), cy - 6);
+  }
+
+  var logEl = document.getElementById('runlog');
+  function log(msg, cls){
+    var d = document.createElement('div');
+    if(cls) d.className = cls;
+    d.textContent = msg;
+    logEl.appendChild(d);
+    while(logEl.children.length > 4) logEl.removeChild(logEl.firstChild);
+  }
+
+  function fmtTok(n){
+    if(n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+    if(n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+    if(n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+    return String(n);
+  }
+  function refresh(){
+    document.getElementById('roStep').textContent = step + ' / ' + TOTAL;
+    document.getElementById('stepLabel').textContent = 'STEP ' + step + '/' + TOTAL;
+    document.getElementById('roLoss').textContent = step ? lossAt(step).toFixed(3) : '—';
+    document.getElementById('roLr').textContent = step ? lrAt(step).toExponential(1).replace('e-','e-') : '—';
+    document.getElementById('roTok').textContent = fmtTok(step * TOK_PER_STEP);
+    document.getElementById('runState').textContent = playing ? 'RUNNING' : (step >= TOTAL ? 'COMPLETE' : (step ? 'PAUSED' : 'IDLE'));
+    draw();
+  }
+  function tick(){
+    if(step >= TOTAL){ pause(); log('[done] run complete · final loss ' + lossAt(TOTAL).toFixed(3), 'ev'); return; }
+    step++; refresh();
+    if(step === WARMUP) log('[lr] warmup done → cosine decay', 'ev');
+    if(step === 80) log('[ckpt] loss < 4.5 · checkpoint saved', 'ev');
+  }
+  function play(){
+    if(step >= TOTAL) return;
+    playing = true;
+    document.getElementById('btnPlay').textContent = '⏸';
+    log('[run] resume from step ' + step, 'ev');
+    timer = setInterval(tick, 420 / speed);
+  }
+  function pause(){
+    playing = false;
+    document.getElementById('btnPlay').textContent = '▶';
+    if(timer){ clearInterval(timer); timer = null; }
+    refresh();
+  }
+  document.getElementById('btnPlay').onclick = function(){ playing ? pause() : play(); };
+  document.getElementById('btnFwd').onclick = function(){ pause(); if(step < TOTAL){ step++; refresh(); } };
+  document.getElementById('btnBack').onclick = function(){ pause(); if(step > 0){ step--; refresh(); } };
+  document.getElementById('btnReset').onclick = function(){
+    pause(); step = 0; refresh();
+    logEl.innerHTML = '';
+    log('[init] model=BasicsTransformerLM(vocab=10000, d=128, L=2, H=4) · data=TinyStories', 'ev');
+    log('[init] optimizer=AdamW(lr=3e-4, β=(0.9,0.95)) · batch=32×128 tokens', 'ev');
+  };
+  var speedEl = document.getElementById('speed');
+  speedEl.oninput = function(){
+    speed = parseInt(speedEl.value, 10);
+    document.getElementById('speedVal').textContent = speed + '×';
+    if(playing){ clearInterval(timer); timer = setInterval(tick, 420 / speed); }
+  };
+  document.getElementById('heroPlay').onclick = function(){
+    document.getElementById('lossCanvas').scrollIntoView({behavior:'smooth', block:'center'});
+    if(!playing && step < TOTAL) play();
+  };
+
+  // lab buttons（原型阶段：诚实告知尚未建成）
+  var built = {A1:false, A2:false, A3:false, A4:false, A5:false};
+  document.querySelectorAll('.go').forEach(function(b){
+    b.addEventListener('click', function(){
+      var lab = b.getAttribute('data-lab');
+      if(built[lab]) return;
+      built[lab] = true;
+      var old = b.textContent;
+      b.textContent = '计划中 ▸ 设计确认后开发';
+      setTimeout(function(){ b.textContent = old; built[lab] = false; }, 2200);
+    });
+  });
+
+  window.addEventListener('resize', resize);
+  resize(); refresh();
+})();
+</script>
+</body>
+</html>

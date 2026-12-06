@@ -1,0 +1,23 @@
+{
+  "config": {
+    "vocab_size": 1000,
+    "context_length": 128,
+    "d_model": 256,
+    "num_layers": 4,
+    "num_heads": 4,
+    "d_ff": 1024,
+    "rope_theta": 10000.0
+  },
+  "total_params": 4708608,
+  "token_embeddings": 256000,
+  "lm_head": 256000,
+  "ln_final": 256,
+  "layers_total": 4196352,
+  "layers_per_layer": 1049088,
+  "layer_breakdown": {
+    "qkvo": 262144,
+    "swiglu": 786432,
+    "norms": 512
+  },
+  "non_embedding_params": 4196608
+}
